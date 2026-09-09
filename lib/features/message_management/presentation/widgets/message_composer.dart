@@ -52,6 +52,7 @@ class _MessageComposerState extends State<MessageComposer> {
   final List<MessageTypingEvent> _typingEvents = [];
   DateTime? _lastTypingTime;
   String _previousText = '';
+  Stopwatch? _messageTypingClock;
 
   @override
   void initState() {
@@ -73,6 +74,15 @@ class _MessageComposerState extends State<MessageComposer> {
 
   void _recordTypingChange(String newText) {
     final now = DateTime.now();
+
+    if (_messageTypingClock == null) {
+      _messageTypingClock = Stopwatch()..start();
+
+      debugPrint(
+        '[NormalTyping] START message composition '
+        'at=${DateTime.now().toIso8601String()}',
+      );
+    }
 
     final delayMs = _lastTypingTime == null
         ? 0
@@ -137,6 +147,14 @@ class _MessageComposerState extends State<MessageComposer> {
   void _send() {
     final text = controller.text.trim();
     if (text.isEmpty) return;
+    final typingDuration = _messageTypingClock?.elapsed;
+
+    debugPrint(
+      '[NormalTyping] SEND '
+      'duration=${typingDuration?.inMilliseconds ?? -1}ms '
+      'characters=${text.characters.length} '
+      'typingEvents=${_typingEvents.length}',
+    );
     widget.onSend(
       widget.selectedSenderId,
       text,
@@ -146,6 +164,7 @@ class _MessageComposerState extends State<MessageComposer> {
     _previousText = '';
     _typingEvents.clear();
     _lastTypingTime = null;
+    _messageTypingClock = null;
     FocusScope.of(context).requestFocus(_focusNode);
     setState(() {
       hasText = false;

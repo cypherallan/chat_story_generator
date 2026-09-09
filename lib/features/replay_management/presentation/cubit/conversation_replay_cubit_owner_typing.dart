@@ -1,6 +1,7 @@
 part of 'conversation_replay_cubit.dart';
 
 mixin _OwnerTypingMixin on _ConversationReplayCubitBase {
+  Stopwatch? _replayTypingClock;
   @override
   void _typeOwnerMessage(Message message) {
     if (message.replyToMessageId != null && message.replyToText != null) {
@@ -58,6 +59,15 @@ mixin _OwnerTypingMixin on _ConversationReplayCubitBase {
   }
 
   void _startRecordedOwnerTyping(Message message) {
+    _replayTypingClock = Stopwatch()..start();
+
+    print(
+      '[ReplayTyping] START '
+      'characters=${message.text.characters.length} '
+      'typingEvents=${message.typingEvents.length} '
+      'message="${message.text}"',
+    );
+
     emit(
       state.copyWith(
         composerText: '',
@@ -113,6 +123,22 @@ mixin _OwnerTypingMixin on _ConversationReplayCubitBase {
     }
 
     if (eventIndex >= events.length) {
+      final replayTypingDuration = _replayTypingClock?.elapsed;
+      final expectedTypingMs = events.fold<int>(
+        0,
+        (sum, event) => sum + event.delayMs,
+      );
+
+      print(
+        '[ReplayTyping] SEND '
+        'actual=${replayTypingDuration?.inMilliseconds ?? -1}ms '
+        'expectedDelays=${expectedTypingMs}ms '
+        'overhead=${(replayTypingDuration?.inMilliseconds ?? 0) - expectedTypingMs}ms '
+        'characters=${message.text.characters.length} '
+        'typingEvents=${events.length}',
+      );
+
+      _replayTypingClock = null;
       final messageToShow = message.isDeleted
           ? message.copyWith(
               text: message.originalText ?? message.text,
@@ -155,9 +181,31 @@ mixin _OwnerTypingMixin on _ConversationReplayCubitBase {
 
     final delay = Duration(milliseconds: event.delayMs);
 
+    final scheduledAt = DateTime.now();
+
+    print(
+      '[ReplayEvent] schedule '
+      'index=$eventIndex '
+      'type=${event.type} '
+      'delay=${event.delayMs}ms '
+      'at=${scheduledAt.toIso8601String()}',
+    );
+
     _timer = Timer(
       delay.isNegative ? Duration.zero : delay,
       () {
+        final firedAt = DateTime.now();
+        final actualWait = firedAt.difference(scheduledAt).inMilliseconds;
+
+        print(
+          '[ReplayEvent] FIRE '
+          'index=$eventIndex '
+          'type=${event.type} '
+          'requested=${event.delayMs}ms '
+          'actualWait=${actualWait}ms '
+          'extra=${actualWait - event.delayMs}ms',
+        );
+
         if (!state.playing) return;
 
         var updatedText = currentText;
