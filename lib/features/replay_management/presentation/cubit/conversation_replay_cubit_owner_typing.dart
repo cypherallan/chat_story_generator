@@ -217,8 +217,6 @@ mixin _OwnerTypingMixin on _ConversationReplayCubitBase {
 
           updatedText = updatedText.replaceRange(start, end, '');
           soundService.playKeyPress();
-
-          soundService.playKeyPress();
           emit(
             state.copyWith(
               composerText: updatedText,
@@ -343,24 +341,20 @@ mixin _OwnerTypingMixin on _ConversationReplayCubitBase {
             ),
           );
 
-          _timer = Timer(
-            const Duration(
-                milliseconds: 85), // was 30 = too short for video frame
+          // Clear highlight after 85ms, but don't block next event on it.
+          // Next event's delayMs is already counted from now.
+          Timer(
+            const Duration(milliseconds: 85),
             () {
               if (!state.playing) return;
-
-              emit(
-                state.copyWith(
-                  pressedKey: null,
-                ),
-              );
-
-              _typeNextRecordedEvent(
-                message,
-                eventIndex + 1,
-                updatedText,
-              );
+              emit(state.copyWith(pressedKey: null));
             },
+          );
+
+          _typeNextRecordedEvent(
+            message,
+            eventIndex + 1,
+            updatedText,
           );
 
           return;
@@ -504,9 +498,7 @@ mixin _OwnerTypingMixin on _ConversationReplayCubitBase {
     final shouldShift = isUppercaseMessage || isSentenceStart;
 
     typedText += character;
-
-    typedText += character;
-    soundService.playKeyPress(); // <-- you had no sound here
+    soundService.playKeyPress();
 
     final keyToShow = character == ' ' ? 'space' : character;
     emit(

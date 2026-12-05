@@ -103,6 +103,8 @@ abstract class _ConversationReplayCubitBase
   bool _isEmoji(String character);
   void onRecordingCompleted(String tempPath);
   void onRecordingFailed(String error);
+  void _pauseRecordingAudioClock();
+  void _resumeRecordingAudioClock();
   void setSelectedQuality(ReplayExportQuality quality);
   Future<void> startRecordReplay();
   Future<void> exportRecordedVideo({String? customFileName});

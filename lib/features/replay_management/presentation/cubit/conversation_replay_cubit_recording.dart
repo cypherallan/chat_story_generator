@@ -36,8 +36,21 @@ mixin _RecordingMixin on _ConversationReplayCubitBase, _NavigationMixin {
     soundService.onSoundPlayed = null;
   }
 
+  void _pauseRecordingAudioClock() {
+    _recordingAudioClock?.stop();
+  }
+
+  void _resumeRecordingAudioClock() {
+    final clock = _recordingAudioClock;
+    if (clock != null && !clock.isRunning) {
+      clock.start();
+    }
+  }
+
   @override
-  void onRecordingCompleted(String tempPath) {
+  void onRecordingCompleted(String tempPath) async {
+    // Let the recorder finish writing moov atom before FFmpeg touches it
+    await Future.delayed(const Duration(milliseconds: 800));
     _stopRecordingAudioTracking();
 
     // ignore: unused_local_variable
@@ -127,6 +140,7 @@ mixin _RecordingMixin on _ConversationReplayCubitBase, _NavigationMixin {
       clearRecordingError: true,
     ));
 
+    _startRecordingAudioTracking();
     _playNext();
   }
 

@@ -5,6 +5,7 @@ mixin _PlaybackMixin on _ConversationReplayCubitBase, _NavigationMixin {
     if (state.playing) {
       return;
     }
+    _resumeRecordingAudioClock();
     if (state.finished) {
       _timer?.cancel();
       _nextNotificationEventIndex = 0;
@@ -65,6 +66,7 @@ mixin _PlaybackMixin on _ConversationReplayCubitBase, _NavigationMixin {
   }
 
   void pause() {
+    _pauseRecordingAudioClock();
     _timer?.cancel();
     emit(
       state.copyWith(
