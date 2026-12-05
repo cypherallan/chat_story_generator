@@ -34,7 +34,7 @@ class ConversationPlaybackPage extends StatefulWidget {
 class _ConversationPlaybackPageState extends State<ConversationPlaybackPage> {
   late final ConversationReplayCubit _replayCubit;
   late WidgetRecorderController _recorderController;
-  ReplayExportQuality _currentQ = ReplayExportQuality.high;
+  ReplayExportQuality _currentQ = ReplayExportQuality.low;
 
   @override
   void initState() {
@@ -117,10 +117,6 @@ class _ConversationPlaybackPageState extends State<ConversationPlaybackPage> {
               }
             },
             builder: (context, replayState) {
-              if (replayState.isRecording) {
-                PaintingBinding.instance.imageCache.clear();
-                PaintingBinding.instance.imageCache.clearLiveImages();
-              }
               final content = replayState.screen == ReplayScreen.conversation
                   ? _buildConversation(context, replayState)
                   : _buildHome(context, replayState);
