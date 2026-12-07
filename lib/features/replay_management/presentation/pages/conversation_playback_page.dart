@@ -21,6 +21,25 @@ import '../../data/services/replay_export_service.dart';
 import '../../../message_management/domain/entities/message.dart';
 import '../widgets/replay_playback_controls.dart';
 
+enum RecordingQuality { p360, p480, p720, p1080, p4k }
+
+extension RecordingQualityLabel on RecordingQuality {
+  String get label {
+    switch (this) {
+      case RecordingQuality.p360:
+        return '360p — safest';
+      case RecordingQuality.p480:
+        return '480p';
+      case RecordingQuality.p720:
+        return '720p';
+      case RecordingQuality.p1080:
+        return '1080p';
+      case RecordingQuality.p4k:
+        return '4K — will likely crash';
+    }
+  }
+}
+
 class ConversationPlaybackPage extends StatefulWidget {
   final String ownerId;
   final SimulatedNotificationCubit notificationCubit;
@@ -34,7 +53,7 @@ class ConversationPlaybackPage extends StatefulWidget {
 class _ConversationPlaybackPageState extends State<ConversationPlaybackPage> {
   late final ConversationReplayCubit _replayCubit;
   late WidgetRecorderController _recorderController;
-  ReplayExportQuality _currentQ = ReplayExportQuality.low;
+  RecordingQuality _currentQ = RecordingQuality.p360;
 
   @override
   void initState() {
@@ -53,7 +72,7 @@ class _ConversationPlaybackPageState extends State<ConversationPlaybackPage> {
     _createController(_currentQ);
   }
 
-  void _createController(ReplayExportQuality q) {
+  void _createController(RecordingQuality q) {
     _currentQ = q;
     _recorderController = WidgetRecorderController(
       recordAudio: false,
@@ -64,18 +83,27 @@ class _ConversationPlaybackPageState extends State<ConversationPlaybackPage> {
         _replayCubit.onRecordingFailed(e);
       },
     );
+    // 1:1 — what you pick is what it records AND what it exports.
     switch (q) {
-      case ReplayExportQuality.low:
+      case RecordingQuality.p360:
         _recorderController.applyVideoQuality(VideoQuality.low);
+        _replayCubit.setSelectedQuality(ReplayExportQuality.low);
         break;
-      case ReplayExportQuality.medium:
+      case RecordingQuality.p480:
         _recorderController.applyVideoQuality(VideoQuality.low);
+        _replayCubit.setSelectedQuality(ReplayExportQuality.low);
         break;
-      case ReplayExportQuality.high:
+      case RecordingQuality.p720:
         _recorderController.applyVideoQuality(VideoQuality.medium);
+        _replayCubit.setSelectedQuality(ReplayExportQuality.medium);
         break;
-      case ReplayExportQuality.ultra:
+      case RecordingQuality.p1080:
         _recorderController.applyVideoQuality(VideoQuality.high);
+        _replayCubit.setSelectedQuality(ReplayExportQuality.high);
+        break;
+      case RecordingQuality.p4k:
+        _recorderController.applyVideoQuality(VideoQuality.high);
+        _replayCubit.setSelectedQuality(ReplayExportQuality.ultra);
         break;
     }
   }
@@ -104,14 +132,9 @@ class _ConversationPlaybackPageState extends State<ConversationPlaybackPage> {
           ],
           child: BlocConsumer<ConversationReplayCubit, ConversationReplayState>(
             listenWhen: (p, c) =>
-                p.selectedQuality != c.selectedQuality ||
                 p.recordingStatus != c.recordingStatus ||
                 p.finished != c.finished,
             listener: (ctx, state) async {
-              if (state.selectedQuality != _currentQ && !state.isRecording) {
-                _recorderController.dispose();
-                _createController(state.selectedQuality);
-              }
               if (state.finished && _recorderController.isRecording) {
                 await _recorderController.stop();
               }

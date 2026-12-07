@@ -5,6 +5,8 @@ import 'package:widget_recorder_plus/widget_recorder_plus.dart';
 import '../cubit/conversation_replay_cubit.dart';
 import '../cubit/conversation_replay_state.dart';
 
+enum _RecordingQualityOption { p360, p480, p720, p1080, p4k }
+
 class ReplayPlaybackControls extends StatefulWidget {
   final ConversationReplayState state;
   final ConversationReplayCubit replayCubit;
@@ -23,6 +25,7 @@ class ReplayPlaybackControls extends StatefulWidget {
 
 class _ReplayPlaybackControlsState extends State<ReplayPlaybackControls> {
   BuildContext? _exportCtx;
+  double _selectedPixelRatio = 0.56; // 360p default — safest
 
   @override
   void didUpdateWidget(covariant ReplayPlaybackControls oldWidget) {
@@ -93,6 +96,69 @@ class _ReplayPlaybackControlsState extends State<ReplayPlaybackControls> {
     }
   }
 
+  Future<_RecordingQualityOption?> _askRecordingQuality() {
+    return showDialog<_RecordingQualityOption>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('Recording quality'),
+        children: [
+          SimpleDialogOption(
+            child: const Text('360p — safest'),
+            onPressed: () => Navigator.pop(ctx, _RecordingQualityOption.p360),
+          ),
+          SimpleDialogOption(
+            child: const Text('480p'),
+            onPressed: () => Navigator.pop(ctx, _RecordingQualityOption.p480),
+          ),
+          SimpleDialogOption(
+            child: const Text('720p'),
+            onPressed: () => Navigator.pop(ctx, _RecordingQualityOption.p720),
+          ),
+          SimpleDialogOption(
+            child: const Text('1080p'),
+            onPressed: () => Navigator.pop(ctx, _RecordingQualityOption.p1080),
+          ),
+          SimpleDialogOption(
+            child: const Text('4K — will likely crash'),
+            onPressed: () => Navigator.pop(ctx, _RecordingQualityOption.p4k),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _applyRecordingQuality(_RecordingQualityOption q) {
+    // 1:1 — what you pick is what it records AND what it exports.
+    // No dispose / recreate — apply to the SAME controller this file already holds.
+    switch (q) {
+      case _RecordingQualityOption.p360:
+        widget.recorderController.applyVideoQuality(VideoQuality.low);
+        widget.replayCubit.setSelectedQuality(ReplayExportQuality.low);
+        _selectedPixelRatio = 0.56; // ~360x738, ~1.0MB per frame, not 3.3MB
+        break;
+      case _RecordingQualityOption.p480:
+        widget.recorderController.applyVideoQuality(VideoQuality.low);
+        widget.replayCubit.setSelectedQuality(ReplayExportQuality.low);
+        _selectedPixelRatio = 0.75; // ~480x984
+        break;
+      case _RecordingQualityOption.p720:
+        widget.recorderController.applyVideoQuality(VideoQuality.medium);
+        widget.replayCubit.setSelectedQuality(ReplayExportQuality.medium);
+        _selectedPixelRatio = 1.0; // ~640x1312, current behaviour
+        break;
+      case _RecordingQualityOption.p1080:
+        widget.recorderController.applyVideoQuality(VideoQuality.high);
+        widget.replayCubit.setSelectedQuality(ReplayExportQuality.high);
+        _selectedPixelRatio = 1.5; // ~960x1968
+        break;
+      case _RecordingQualityOption.p4k:
+        widget.recorderController.applyVideoQuality(VideoQuality.high);
+        widget.replayCubit.setSelectedQuality(ReplayExportQuality.ultra);
+        _selectedPixelRatio = 2.0; // ~1280x2624, will likely still crash
+        break;
+    }
+  }
+
   Future<void> _showPlayOptionsDialog() async {
     await showDialog(
       context: context,
@@ -115,6 +181,10 @@ class _ReplayPlaybackControlsState extends State<ReplayPlaybackControls> {
             onPressed: () async {
               Navigator.of(dCtx).pop();
 
+              final picked = await _askRecordingQuality();
+              if (picked == null) return;
+              _applyRecordingQuality(picked);
+
               await _startRecordingReplay();
             },
             child: const Text('Yes'),
@@ -131,7 +201,9 @@ class _ReplayPlaybackControlsState extends State<ReplayPlaybackControls> {
       widget.replayCubit.prepareRecordingAudioTracking();
 
       if (!widget.recorderController.isRecording) {
-        await widget.recorderController.start();
+        await widget.recorderController.start(
+          pixelRatio: _selectedPixelRatio,
+        );
       }
 
       if (!widget.recorderController.isRecording) {
