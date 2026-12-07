@@ -124,10 +124,7 @@ class _ConversationPlaybackPageState extends State<ConversationPlaybackPage> {
                 body: Column(children: [
                   Expanded(
                       child: WidgetRecorder(
-                          controller: _recorderController,
-                          child: RepaintBoundary(
-                              child:
-                                  content))), // FIX 1: added RepaintBoundary inside
+                          controller: _recorderController, child: content)),
                   if (replayState.screen ==
                       ReplayScreen.conversation) // FIX 2: hide buttons on home
                     ReplayPlaybackControls(
