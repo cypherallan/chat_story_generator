@@ -87,10 +87,15 @@ class _ConversationPlaybackPageState extends State<ConversationPlaybackPage> {
           _isChunking = false;
           // Give encoder time to release the finished file before next chunk.
           await Future.delayed(const Duration(milliseconds: 250));
-          // 720p chunked test — restart at 1.0
-          _recorderController.start(pixelRatio: 1.0);
+          // Restart with same width as first chunk, not 1.0
+          final q = _replayCubit.state.selectedQuality;
+          final restartRatio = q == ReplayExportQuality.high
+              ? 1.6564 // 1080p exact
+              : q == ReplayExportQuality.low
+                  ? 0.56 // 360p
+                  : 1.1043; // 720p exact
+          _recorderController.start(pixelRatio: restartRatio);
         } else {
-          // Final stop — this is the last chunk. Stitch all chunks first.
           _chunkPaths.add(p);
           if (_chunkPaths.length > 1) {
             try {
