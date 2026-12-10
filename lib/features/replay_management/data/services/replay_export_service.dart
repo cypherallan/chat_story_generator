@@ -219,6 +219,41 @@ class ReplayExportService {
     return outputPath;
   }
 
+  Future<String> stitchChunks(List<String> chunkPaths) async {
+    if (chunkPaths.isEmpty) throw Exception('No chunks to stitch');
+    if (chunkPaths.length == 1) return chunkPaths.first;
+
+    final tempDir = await getTemporaryDirectory();
+    final stamp = DateTime.now().millisecondsSinceEpoch;
+    final listFile = File('${tempDir.path}/concat_$stamp.txt');
+    final stitchedPath = '${tempDir.path}/stitched_$stamp.mp4';
+
+    // FFmpeg concat demuxer list: file 'path'
+    final buffer = StringBuffer();
+    for (final p in chunkPaths) {
+      final safe = p.replaceAll("'", "'\\''");
+      buffer.writeln("file '$safe'");
+    }
+    await listFile.writeAsString(buffer.toString());
+
+    final command =
+        '-f concat -safe 0 -i ${_quote(listFile.path)} -c copy -y ${_quote(stitchedPath)}';
+
+    final session = await FFmpegKit.execute(command);
+    final returnCode = await session.getReturnCode();
+    final logs = await session.getAllLogsAsString();
+
+    if (!ReturnCode.isSuccess(returnCode)) {
+      throw Exception('FFmpeg stitch failed.\n$logs');
+    }
+
+    final out = File(stitchedPath);
+    if (!await out.exists() || await out.length() < 1000) {
+      throw Exception('Stitched video too small / not created');
+    }
+    return stitchedPath;
+  }
+
   String _quote(String value) {
     return '"${value.replaceAll('"', r'\"')}"';
   }

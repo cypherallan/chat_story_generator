@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:widget_recorder_plus/widget_recorder_plus.dart';
@@ -54,6 +55,9 @@ class _ConversationPlaybackPageState extends State<ConversationPlaybackPage> {
   late final ConversationReplayCubit _replayCubit;
   late WidgetRecorderController _recorderController;
   RecordingQuality _currentQ = RecordingQuality.p360;
+  final List<String> _chunkPaths = [];
+  bool _isChunking = false;
+  Timer? _chunkTimer;
 
   @override
   void initState() {
@@ -76,8 +80,31 @@ class _ConversationPlaybackPageState extends State<ConversationPlaybackPage> {
     _currentQ = q;
     _recorderController = WidgetRecorderController(
       recordAudio: false,
-      onComplete: (p) {
-        _replayCubit.onRecordingCompleted(p);
+      onComplete: (p) async {
+        if (_isChunking) {
+          // Not final — just one 8s chunk. Save it and start next chunk.
+          _chunkPaths.add(p);
+          _isChunking = false;
+          // Give encoder time to release the finished file before next chunk.
+          await Future.delayed(const Duration(milliseconds: 250));
+          // 720p chunked test — restart at 1.0
+          _recorderController.start(pixelRatio: 1.0);
+        } else {
+          // Final stop — this is the last chunk. Stitch all chunks first.
+          _chunkPaths.add(p);
+          if (_chunkPaths.length > 1) {
+            try {
+              final stitched = await di
+                  .sl<ReplayExportService>()
+                  .stitchChunks(List.of(_chunkPaths));
+              _replayCubit.onRecordingCompleted(stitched);
+            } catch (e) {
+              _replayCubit.onRecordingFailed(e.toString());
+            }
+          } else {
+            _replayCubit.onRecordingCompleted(p);
+          }
+        }
       },
       onError: (e) {
         _replayCubit.onRecordingFailed(e);
@@ -94,7 +121,9 @@ class _ConversationPlaybackPageState extends State<ConversationPlaybackPage> {
         _replayCubit.setSelectedQuality(ReplayExportQuality.low);
         break;
       case RecordingQuality.p720:
-        _recorderController.applyVideoQuality(VideoQuality.medium);
+        // Chunked 720p: capture at 15 FPS (Low) to stop OOM,
+        // still export at Medium bitrate.
+        _recorderController.applyVideoQuality(VideoQuality.low);
         _replayCubit.setSelectedQuality(ReplayExportQuality.medium);
         break;
       case RecordingQuality.p1080:
@@ -110,6 +139,7 @@ class _ConversationPlaybackPageState extends State<ConversationPlaybackPage> {
 
   @override
   void dispose() {
+    _chunkTimer?.cancel();
     if (_recorderController.isRecording) _recorderController.stop();
     _recorderController.dispose();
     _replayCubit.close();
@@ -135,7 +165,23 @@ class _ConversationPlaybackPageState extends State<ConversationPlaybackPage> {
                 p.recordingStatus != c.recordingStatus ||
                 p.finished != c.finished,
             listener: (ctx, state) async {
+              if (state.recordingStatus == ReplayRecordingStatus.recording &&
+                  _chunkTimer == null) {
+                // New recording — clear old chunks, start 18s chunk timer.
+                _chunkPaths.clear();
+                _chunkTimer = Timer.periodic(
+                  const Duration(seconds: 8),
+                  (_) async {
+                    if (_recorderController.isRecording && !_isChunking) {
+                      _isChunking = true;
+                      await _recorderController.stop();
+                    }
+                  },
+                );
+              }
               if (state.finished && _recorderController.isRecording) {
+                _chunkTimer?.cancel();
+                _chunkTimer = null;
                 await _recorderController.stop();
               }
             },

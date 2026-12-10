@@ -143,13 +143,15 @@ class _ReplayPlaybackControlsState extends State<ReplayPlaybackControls> {
         break;
       case _RecordingQualityOption.p720:
         widget.recorderController.applyVideoQuality(VideoQuality.medium);
+        widget.recorderController.fps = 15; // 5 Mbps bitrate, 15 FPS
         widget.replayCubit.setSelectedQuality(ReplayExportQuality.medium);
-        _selectedPixelRatio = 1.0; // ~640x1312, current behaviour
+        _selectedPixelRatio = 1.11; // true 720 wide: 720 / 652
         break;
       case _RecordingQualityOption.p1080:
         widget.recorderController.applyVideoQuality(VideoQuality.high);
+        widget.recorderController.fps = 15; // 10 Mbps bitrate, 15 FPS
         widget.replayCubit.setSelectedQuality(ReplayExportQuality.high);
-        _selectedPixelRatio = 1.5; // ~960x1968
+        _selectedPixelRatio = 1.66; // true 1080 wide: 1080 / 652
         break;
       case _RecordingQualityOption.p4k:
         widget.recorderController.applyVideoQuality(VideoQuality.high);
